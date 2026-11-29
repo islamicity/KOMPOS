@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "KOMPOS — Komunitas Petani Otomatisasi",
+  "short_name": "KOMPOS",
+  "description": "Platform Superaplikasi Pertanian Cerdas: IoT Irigasi, AI Tanaman, Marketplace Koperasi, dan Mode Offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#15803d",
+  "background_color": "#f8fafc",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

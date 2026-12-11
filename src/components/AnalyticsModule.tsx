@@ -7,6 +7,7 @@ interface AnalyticsModuleProps {
   plots: FarmPlot[];
   harvests: HarvestRecord[];
   orders: MarketplaceOrder[];
+  onExportSdgFinancePdf?: () => void;
 }
 
 const MONTHLY_PRODUCTIVITY = [
@@ -22,6 +23,7 @@ export const AnalyticsModule: React.FC<AnalyticsModuleProps> = ({
   plots,
   harvests,
   orders,
+  onExportSdgFinancePdf,
 }) => {
   const [reportPeriod, setReportPeriod] = useState<'Harian' | 'Mingguan' | 'Bulanan'>('Mingguan');
   const maxYield = Math.max(...MONTHLY_PRODUCTIVITY.map((m) => m.yieldKg));
@@ -77,6 +79,17 @@ export const AnalyticsModule: React.FC<AnalyticsModuleProps> = ({
             <FileText className="w-4 h-4" />
             <span>Ekspor PDF ({reportPeriod})</span>
           </button>
+
+          {onExportSdgFinancePdf && (
+            <button
+              type="button"
+              onClick={onExportSdgFinancePdf}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-emerald-700 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>PDF SDGs & Keuangan</span>
+            </button>
+          )}
 
           <button
             type="button"

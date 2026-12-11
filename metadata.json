@@ -1,6 +1,6 @@
 {
   "name": "KOMPOS — Platform Pertanian Otomatisasi Sejahtera",
   "description": "Superaplikasi cerdas infrastruktur digital Komunitas Masyarakat Petani Otomatisasi Sejahtera: IoT irigasi tetes, AI pemindai tanaman, marketplace koperasi, kalkulator pupuk, forum, dan mode offline.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

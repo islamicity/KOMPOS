@@ -2,12 +2,16 @@ import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
   Bell,
+  Bot,
   CalendarDays,
   CloudOff,
   CloudUpload,
+  Compass,
   Cpu,
   Download,
   Eye,
+  FileText,
+  Gauge,
   Home,
   Languages,
   Menu,
@@ -24,9 +28,16 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import type { LanguageCode, NavSection } from './types/kompos';
+import type {
+  AssistantExecutedAction,
+  CareTask,
+  FarmFinanceEntry,
+  LanguageCode,
+  NavSection,
+} from './types/kompos';
 import { LANGUAGE_LABELS, TRANSLATIONS } from './i18n/translations';
 import { useKomposStore } from './hooks/useKomposStore';
+import { useAssistantSessions } from './hooks/useAssistantSessions';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { speakText, stopSpeaking } from './utils/voiceGuide';
 import { OverviewModule } from './components/OverviewModule';
@@ -36,6 +47,9 @@ import { CalendarCalculatorModule } from './components/CalendarCalculatorModule'
 import { MarketplaceModule } from './components/MarketplaceModule';
 import { AnalyticsModule } from './components/AnalyticsModule';
 import { CommunityModule } from './components/CommunityModule';
+import { SdgsModule } from './components/SdgsModule';
+import { PdfProposalStudioModule } from './components/PdfProposalStudioModule';
+import { VirtualAssistantModule } from './components/VirtualAssistantModule';
 import { QuickHarvestModal } from './components/QuickHarvestModal';
 
 export default function App() {
@@ -49,8 +63,12 @@ export default function App() {
   const [highContrast, setHighContrast] = useState(
     () => localStorage.getItem('kompos_high_contrast') === '1'
   );
+  const [lowDataMode, setLowDataMode] = useState(
+    () => localStorage.getItem('kompos_low_data') === '1'
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
+  const [assistantDrawerOpen, setAssistantDrawerOpen] = useState(false);
   const [harvestModalOpen, setHarvestModalOpen] = useState(false);
   const [isSpeakingNav, setIsSpeakingNav] = useState(false);
 
@@ -82,7 +100,25 @@ export default function App() {
     advanceOrderStatus,
     addForumPost,
     addForumReply,
+    addFinanceEntry,
+    deleteFinanceEntry,
+    toggleSafetyItem,
+    resetSafetyChecklist,
+    logHydrationBreak,
+    addSdgFeature,
+    cycleSdgFeatureStage,
+    addPartner,
   } = useKomposStore();
+
+  const {
+    sessions: assistantSessions,
+    activeSession: activeAssistantSession,
+    setActiveSessionId: setActiveAssistantSessionId,
+    createSession: createAssistantSession,
+    updateSessionMessages: updateAssistantMessages,
+    setSessionPersona: setAssistantPersona,
+    deleteSession: deleteAssistantSession,
+  } = useAssistantSessions();
 
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIosGuide, setShowIosGuide] = useState(false);
@@ -106,6 +142,10 @@ export default function App() {
   }, [highContrast]);
 
   useEffect(() => {
+    localStorage.setItem('kompos_low_data', lowDataMode ? '1' : '0');
+  }, [lowDataMode]);
+
+  useEffect(() => {
     localStorage.setItem('kompos_lang', language);
   }, [language]);
 
@@ -114,6 +154,9 @@ export default function App() {
 
   const navItems: { id: NavSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'overview', label: t.nav.overview, icon: Home },
+    { id: 'assistant', label: t.nav.assistant, icon: Bot },
+    { id: 'sdgs', label: t.nav.sdgs, icon: Compass },
+    { id: 'reports', label: t.nav.reports, icon: FileText },
     { id: 'iot', label: t.nav.iot, icon: Cpu },
     { id: 'scanner', label: t.nav.scanner, icon: ScanLine },
     { id: 'calendar', label: t.nav.calendar, icon: CalendarDays },
@@ -127,6 +170,50 @@ export default function App() {
   const handleNavigate = (sec: NavSection) => {
     setActiveSection(sec);
     setMobileMenuOpen(false);
+    if (sec === 'assistant') {
+      setAssistantDrawerOpen(false);
+    }
+  };
+
+  const handleExecuteAssistantAction = (action: AssistantExecutedAction) => {
+    const p = action.payload;
+    switch (action.name) {
+      case 'toggle_drip_irrigation':
+        if (typeof p.plotId === 'string') {
+          toggleIrrigation(p.plotId, Boolean(p.active));
+        }
+        break;
+      case 'toggle_fertigation':
+        if (typeof p.plotId === 'string') {
+          toggleFertigation(p.plotId, Boolean(p.active));
+        }
+        break;
+      case 'update_moisture_threshold':
+        if (typeof p.plotId === 'string' && typeof p.threshold === 'number') {
+          updateMoistureThreshold(p.plotId, p.threshold);
+        }
+        break;
+      case 'create_care_task':
+        if (p.task && typeof p.task === 'object') {
+          addTask(p.task as CareTask);
+        }
+        break;
+      case 'record_finance_entry':
+        if (p.entry && typeof p.entry === 'object') {
+          addFinanceEntry(p.entry as FarmFinanceEntry);
+        }
+        break;
+      case 'log_hydration_break':
+        if (typeof p.nextCount === 'number') {
+          logHydrationBreak(p.nextCount);
+        }
+        break;
+      case 'navigate_module':
+        if (typeof p.section === 'string') {
+          setActiveSection(p.section as NavSection);
+        }
+        break;
+    }
   };
 
   const handleVoiceAssistant = () => {
@@ -277,6 +364,21 @@ export default function App() {
               <CloudOff className="w-3.5 h-3.5" />
               <span className="truncate">Uji Offline</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setLowDataMode((v) => !v)}
+              className={`col-span-2 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border cursor-pointer ${
+                lowDataMode
+                  ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Gauge className="w-3.5 h-3.5" />
+              <span className="truncate">
+                {t.accessibility.lowData}: {lowDataMode ? 'Aktif' : 'Standar'}
+              </span>
+            </button>
           </div>
 
           {!isInstalled && (isInstallable || isIOS) && (
@@ -355,12 +457,12 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => handleNavigate('community')}
+              onClick={() => handleNavigate('sdgs')}
               className={`hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeSection === 'community' ? 'text-emerald-700 dark:text-emerald-400 underline underline-offset-4' : ''
+                activeSection === 'sdgs' ? 'text-emerald-700 dark:text-emerald-400 underline underline-offset-4' : ''
               }`}
             >
-              Komunitas
+              Dampak SDGs
             </button>
           </nav>
 
@@ -396,6 +498,21 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {activeSection !== 'assistant' && (
+              <button
+                type="button"
+                onClick={() => setAssistantDrawerOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                  assistantDrawerOpen
+                    ? 'border-emerald-700 bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
+                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Bot className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                <span>Tanya Asisten</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleVoiceAssistant}
@@ -499,8 +616,96 @@ export default function App() {
                   harvests={state.harvests}
                   orders={state.orders}
                   language={language}
+                  lowDataMode={lowDataMode}
                   onNavigate={handleNavigate}
                   onOpenHarvestModal={() => setHarvestModalOpen(true)}
+                />
+              )}
+
+              {activeSection === 'assistant' && (
+                <VirtualAssistantModule
+                  variant="full"
+                  state={state}
+                  weather={weather}
+                  marketPrices={marketPrices}
+                  language={language}
+                  isEffectiveOnline={isEffectiveOnline}
+                  activeSection={activeSection}
+                  sessions={assistantSessions}
+                  activeSession={activeAssistantSession}
+                  onSelectSession={setActiveAssistantSessionId}
+                  onCreateSession={createAssistantSession}
+                  onUpdateSessionMessages={updateAssistantMessages}
+                  onChangePersona={setAssistantPersona}
+                  onDeleteSession={deleteAssistantSession}
+                  onExecuteClientAction={handleExecuteAssistantAction}
+                  onNavigate={handleNavigate}
+                />
+              )}
+
+              {activeSection === 'sdgs' && (
+                <SdgsModule
+                  plots={state.plots}
+                  harvests={state.harvests}
+                  financeEntries={state.financeEntries}
+                  safetyChecklist={state.safetyChecklist}
+                  hydrationCountToday={state.hydrationCountToday}
+                  lastRestBreakAt={state.lastRestBreakAt}
+                  sdgFeatures={state.sdgFeatures}
+                  partners={state.partners}
+                  language={language}
+                  lowDataMode={lowDataMode}
+                  onToggleLowData={() => setLowDataMode((v) => !v)}
+                  onNavigate={handleNavigate}
+                  onAddFinanceEntry={addFinanceEntry}
+                  onDeleteFinanceEntry={deleteFinanceEntry}
+                  onToggleSafetyItem={toggleSafetyItem}
+                  onResetSafetyChecklist={resetSafetyChecklist}
+                  onLogHydrationBreak={logHydrationBreak}
+                  onSendHealthReminder={() =>
+                    pushNotification({
+                      title: 'Pengingat Hidrasi & Istirahat Teduh (SDG 3)',
+                      message: 'Saatnya minum air bersih dan beristirahat 10 menit di area teduh.',
+                      category: 'komunitas',
+                      severity: 'info',
+                      offlineCapable: true,
+                    })
+                  }
+                  onAddSdgFeature={addSdgFeature}
+                  onCycleSdgFeatureStage={cycleSdgFeatureStage}
+                  onAddPartner={addPartner}
+                  onPdfExported={(filename) =>
+                    pushNotification({
+                      title: 'Laporan SDGs & Keuangan PDF Diunduh',
+                      message: `Berkas ${filename} siap dilampirkan pada proposal pendanaan atau laporan koperasi.`,
+                      category: 'pesanan',
+                      severity: 'success',
+                      offlineCapable: true,
+                    })
+                  }
+                />
+              )}
+
+              {activeSection === 'reports' && (
+                <PdfProposalStudioModule
+                  plots={state.plots}
+                  harvests={state.harvests}
+                  financeEntries={state.financeEntries}
+                  safetyChecklist={state.safetyChecklist}
+                  hydrationCountToday={state.hydrationCountToday}
+                  lastRestBreakAt={state.lastRestBreakAt}
+                  sdgFeatures={state.sdgFeatures}
+                  partners={state.partners}
+                  lowDataMode={lowDataMode}
+                  onExported={(filename) =>
+                    pushNotification({
+                      title: 'Proposal & Laporan PDF Diunduh',
+                      message: `Berkas ${filename} siap dilampirkan pada proposal pendanaan atau laporan koperasi.`,
+                      category: 'pesanan',
+                      severity: 'success',
+                      offlineCapable: true,
+                    })
+                  }
                 />
               )}
 
@@ -565,6 +770,7 @@ export default function App() {
                   plots={state.plots}
                   harvests={state.harvests}
                   orders={state.orders}
+                  onExportSdgFinancePdf={() => handleNavigate('reports')}
                 />
               )}
 
@@ -583,7 +789,7 @@ export default function App() {
 
         {/* Quiet Footer */}
         <footer className="border-t border-slate-200 dark:border-slate-800 px-6 py-4 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
-          <span>KOMPOS · Komunitas Masyarakat Petani Otomatisasi Sejahtera</span>
+          <span>KOMPOS · {t.brandSubtitle}</span>
           <span className="font-mono">
             Sinkron terakhir: {new Date(state.lastSyncedAt).toLocaleString('id-ID')}
           </span>
@@ -663,13 +869,22 @@ export default function App() {
                   {largeFont ? 'Font Normal' : 'Font Besar'}
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={toggleSimulatedOffline}
-                className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
-              >
-                {simulatedOffline ? 'Matikan Simulasi Offline' : 'Uji Mode Offline'}
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLowDataMode((v) => !v)}
+                  className="py-2 px-2 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
+                >
+                  {lowDataMode ? 'Data: Hemat' : 'Hemat Data'}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleSimulatedOffline}
+                  className="py-2 px-2 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
+                >
+                  {simulatedOffline ? 'Offline: Ya' : 'Uji Offline'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -682,10 +897,10 @@ export default function App() {
       >
         {[
           { id: 'overview' as NavSection, label: 'Beranda', icon: Home },
+          { id: 'sdgs' as NavSection, label: 'SDGs', icon: Compass },
           { id: 'iot' as NavSection, label: 'IoT', icon: Cpu },
           { id: 'scanner' as NavSection, label: 'Pindai', icon: ScanLine },
           { id: 'marketplace' as NavSection, label: 'Pasar', icon: Store },
-          { id: 'analytics' as NavSection, label: 'Analitik', icon: BarChart3 },
         ].map((item) => {
           const Icon = item.icon;
           const active = activeSection === item.id;
@@ -706,6 +921,54 @@ export default function App() {
           );
         })}
       </nav>
+
+      {/* Quick Floating Assistant Launcher */}
+      {activeSection !== 'assistant' && !assistantDrawerOpen && (
+        <button
+          type="button"
+          onClick={() => setAssistantDrawerOpen(true)}
+          aria-label="Buka Asisten Cerdas KOMPOS"
+          className="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-lg transition-colors whitespace-nowrap cursor-pointer"
+        >
+          <Bot className="w-4 h-4" />
+          <span>Asisten KOMPOS</span>
+        </button>
+      )}
+
+      {/* Slide-Over Quick Assistant Drawer */}
+      {activeSection !== 'assistant' && assistantDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            className="fixed inset-0 bg-black/40"
+            onClick={() => setAssistantDrawerOpen(false)}
+          />
+          <div className="relative w-full max-w-lg h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl">
+            <VirtualAssistantModule
+              variant="drawer"
+              state={state}
+              weather={weather}
+              marketPrices={marketPrices}
+              language={language}
+              isEffectiveOnline={isEffectiveOnline}
+              activeSection={activeSection}
+              sessions={assistantSessions}
+              activeSession={activeAssistantSession}
+              onSelectSession={setActiveAssistantSessionId}
+              onCreateSession={createAssistantSession}
+              onUpdateSessionMessages={updateAssistantMessages}
+              onChangePersona={setAssistantPersona}
+              onDeleteSession={deleteAssistantSession}
+              onExecuteClientAction={handleExecuteAssistantAction}
+              onNavigate={handleNavigate}
+              onExpandToFull={() => {
+                setAssistantDrawerOpen(false);
+                setActiveSection('assistant');
+              }}
+              onCloseDrawer={() => setAssistantDrawerOpen(false)}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Quick Harvest Modal */}
       <QuickHarvestModal

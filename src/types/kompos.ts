@@ -7,7 +7,10 @@ export type NavSection =
   | 'calendar'
   | 'marketplace'
   | 'analytics'
-  | 'community';
+  | 'community'
+  | 'sdgs'
+  | 'reports'
+  | 'assistant';
 
 export interface GrowthLog {
   id: string;
@@ -169,6 +172,86 @@ export interface AppNotification {
   offlineCapable?: boolean;
 }
 
+export type DevelopmentStage = 'Ideasi' | 'Prototipe' | 'Uji Coba Lapangan';
+
+export interface FarmFinanceEntry {
+  id: string;
+  date: string;
+  type: 'Pemasukan' | 'Pengeluaran';
+  category:
+    | 'Penjualan Panen'
+    | 'Penjualan Kompos'
+    | 'Bibit & Media'
+    | 'Pupuk & Organik'
+    | 'Irigasi & Listrik IoT'
+    | 'APD & Kesehatan'
+    | 'Distribusi';
+  description: string;
+  amountIdr: number;
+  plotName: string;
+}
+
+export interface SafetyCheckItem {
+  id: string;
+  label: string;
+  category: 'APD' | 'Pestisida' | 'Lapangan';
+  checked: boolean;
+}
+
+export interface SdgFeatureItem {
+  id: string;
+  name: string;
+  sdgCodes: string[];
+  evidenceMetric: string;
+  beneficiaryGroup: string;
+  stage: DevelopmentStage;
+}
+
+export interface CommunityPartner {
+  id: string;
+  name: string;
+  category:
+    | 'Penyuluh Pertanian'
+    | 'Keuangan Mikro'
+    | 'Akademisi & Riset'
+    | 'Offtaker & Pasar'
+    | 'Kelompok Tani Perempuan';
+  region: string;
+  roleNote: string;
+  contact: string;
+}
+
+export interface HealthFacility {
+  id: string;
+  name: string;
+  type: 'Puskesmas' | 'Posyandu Tani' | 'Telemedisin' | 'Darurat Pestisida';
+  region: string;
+  hours: string;
+  services: string;
+  phone: string;
+}
+
+export interface BudgetLineItem {
+  id: string;
+  title: string;
+  sdgTag: string;
+  quantity: number;
+  unit: string;
+  unitCostIdr: number;
+}
+
+export interface PdfExportHistoryItem {
+  id: string;
+  filename: string;
+  title: string;
+  purpose: string;
+  periodLabel: string;
+  createdAt: string;
+  netProfitIdr: number;
+  budgetTotalIdr: number;
+  transactionCount: number;
+}
+
 export interface OfflineMutation {
   id: string;
   type:
@@ -183,7 +266,15 @@ export interface OfflineMutation {
     | 'create_order'
     | 'advance_order'
     | 'add_post'
-    | 'add_reply';
+    | 'add_reply'
+    | 'add_finance_entry'
+    | 'delete_finance_entry'
+    | 'toggle_safety_item'
+    | 'reset_safety_checklist'
+    | 'log_hydration'
+    | 'add_sdg_feature'
+    | 'cycle_sdg_feature'
+    | 'add_partner';
   payload: Record<string, unknown>;
   createdAt: string;
 }
@@ -195,6 +286,12 @@ export interface KomposCloudState {
   orders: MarketplaceOrder[];
   tasks: CareTask[];
   posts: ForumPost[];
+  financeEntries: FarmFinanceEntry[];
+  safetyChecklist: SafetyCheckItem[];
+  hydrationCountToday: number;
+  lastRestBreakAt: string | null;
+  sdgFeatures: SdgFeatureItem[];
+  partners: CommunityPartner[];
   lastSyncedAt: string;
 }
 
@@ -224,3 +321,49 @@ export interface AiCareGuideResult {
   }[];
   warningSigns: string[];
 }
+
+export type AssistantPersona = 'general' | 'agronomy' | 'iot' | 'finance' | 'safety';
+export type AssistantReasoningDepth = 'fast' | 'balanced' | 'deep';
+
+export interface AssistantWebSource {
+  uri: string;
+  title: string;
+}
+
+export interface AssistantExecutedAction {
+  id: string;
+  name:
+    | 'toggle_drip_irrigation'
+    | 'toggle_fertigation'
+    | 'update_moisture_threshold'
+    | 'create_care_task'
+    | 'record_finance_entry'
+    | 'log_hydration_break'
+    | 'navigate_module';
+  label: string;
+  detail: string;
+  targetSection: NavSection;
+  payload: Record<string, unknown>;
+}
+
+export interface AssistantChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  imagePreview?: string;
+  actions?: AssistantExecutedAction[];
+  sources?: AssistantWebSource[];
+  persona?: AssistantPersona;
+  reasoningDepth?: AssistantReasoningDepth;
+  isError?: boolean;
+}
+
+export interface AssistantChatSession {
+  id: string;
+  title: string;
+  updatedAt: string;
+  persona: AssistantPersona;
+  messages: AssistantChatMessage[];
+}
+

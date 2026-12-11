@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type {
   AppNotification,
   CareTask,
+  CommunityPartner,
+  DevelopmentStage,
+  FarmFinanceEntry,
   ForumPost,
   ForumReply,
   GrowthLog,
@@ -11,6 +14,7 @@ import type {
   MarketplaceOrder,
   OfflineMutation,
   OrderStatus,
+  SdgFeatureItem,
   SharedMember,
   WeatherForecast,
 } from '../types/kompos';
@@ -77,12 +81,38 @@ const defaultEmptyState: KomposCloudState = {
   orders: [],
   tasks: [],
   posts: [],
+  financeEntries: [],
+  safetyChecklist: [],
+  hydrationCountToday: 0,
+  lastRestBreakAt: null,
+  sdgFeatures: [],
+  partners: [],
   lastSyncedAt: new Date().toISOString(),
 };
 
+function normalizeState(raw: Partial<KomposCloudState> | null | undefined): KomposCloudState {
+  return {
+    ...defaultEmptyState,
+    ...(raw || {}),
+    plots: Array.isArray(raw?.plots) ? raw.plots : [],
+    harvests: Array.isArray(raw?.harvests) ? raw.harvests : [],
+    products: Array.isArray(raw?.products) ? raw.products : [],
+    orders: Array.isArray(raw?.orders) ? raw.orders : [],
+    tasks: Array.isArray(raw?.tasks) ? raw.tasks : [],
+    posts: Array.isArray(raw?.posts) ? raw.posts : [],
+    financeEntries: Array.isArray(raw?.financeEntries) ? raw.financeEntries : [],
+    safetyChecklist: Array.isArray(raw?.safetyChecklist) ? raw.safetyChecklist : [],
+    hydrationCountToday: typeof raw?.hydrationCountToday === 'number' ? raw.hydrationCountToday : 0,
+    lastRestBreakAt: typeof raw?.lastRestBreakAt === 'string' ? raw.lastRestBreakAt : null,
+    sdgFeatures: Array.isArray(raw?.sdgFeatures) ? raw.sdgFeatures : [],
+    partners: Array.isArray(raw?.partners) ? raw.partners : [],
+    lastSyncedAt: raw?.lastSyncedAt || new Date().toISOString(),
+  };
+}
+
 export function useKomposStore() {
   const [state, setState] = useState<KomposCloudState>(() =>
-    safeLoad<KomposCloudState>(STATE_KEY, defaultEmptyState)
+    normalizeState(safeLoad<Partial<KomposCloudState>>(STATE_KEY, defaultEmptyState))
   );
   const [offlineQueue, setOfflineQueue] = useState<OfflineMutation[]>(() =>
     safeLoad<OfflineMutation[]>(QUEUE_KEY, [])
@@ -199,8 +229,9 @@ export function useKomposStore() {
         });
         if (!res.ok) throw new Error('Sync failed');
         const data = (await res.json()) as { syncedCount: number; state: KomposCloudState };
-        setState(data.state);
-        safeSave(STATE_KEY, data.state);
+        const normalized = normalizeState(data.state);
+        setState(normalized);
+        safeSave(STATE_KEY, normalized);
         if (toSend.length > 0) {
           setOfflineQueue([]);
           safeSave(QUEUE_KEY, []);
@@ -251,8 +282,9 @@ export function useKomposStore() {
           if (offlineQueue.length > 0) {
             await syncWithCloud(offlineQueue);
           } else {
-            setState(serverState);
-            safeSave(STATE_KEY, serverState);
+            const normalized = normalizeState(serverState);
+            setState(normalized);
+            safeSave(STATE_KEY, normalized);
           }
         }
       } catch {
@@ -498,6 +530,125 @@ export function useKomposStore() {
     [enqueueAndApply]
   );
 
+  const addFinanceEntry = useCallback(
+    (entry: FarmFinanceEntry) => {
+      enqueueAndApply({ type: 'add_finance_entry', payload: { entry } }, (prev) => ({
+        ...prev,
+        financeEntries: [entry, ...prev.financeEntries],
+      }));
+      pushNotification({
+        title: `${entry.type} Usaha Tani Dicatat`,
+        message: `${entry.description} — Rp ${entry.amountIdr.toLocaleString('id-ID')}.`,
+        category: 'pesanan',
+        severity: entry.type === 'Pemasukan' ? 'success' : 'info',
+        offlineCapable: true,
+      });
+    },
+    [enqueueAndApply, pushNotification]
+  );
+
+  const deleteFinanceEntry = useCallback(
+    (entryId: string) => {
+      enqueueAndApply({ type: 'delete_finance_entry', payload: { entryId } }, (prev) => ({
+        ...prev,
+        financeEntries: prev.financeEntries.filter((f) => f.id !== entryId),
+      }));
+    },
+    [enqueueAndApply]
+  );
+
+  const toggleSafetyItem = useCallback(
+    (itemId: string, checked: boolean) => {
+      enqueueAndApply({ type: 'toggle_safety_item', payload: { itemId, checked } }, (prev) => ({
+        ...prev,
+        safetyChecklist: prev.safetyChecklist.map((s) =>
+          s.id === itemId ? { ...s, checked } : s
+        ),
+      }));
+    },
+    [enqueueAndApply]
+  );
+
+  const resetSafetyChecklist = useCallback(() => {
+    enqueueAndApply({ type: 'reset_safety_checklist', payload: {} }, (prev) => ({
+      ...prev,
+      safetyChecklist: prev.safetyChecklist.map((s) => ({ ...s, checked: false })),
+    }));
+  }, [enqueueAndApply]);
+
+  const logHydrationBreak = useCallback(
+    (nextCount: number) => {
+      const clamped = Math.max(0, Math.min(12, nextCount));
+      const nowLabel = new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      enqueueAndApply(
+        { type: 'log_hydration', payload: { count: clamped, timeLabel: nowLabel } },
+        (prev) => ({
+          ...prev,
+          hydrationCountToday: clamped,
+          lastRestBreakAt: nowLabel,
+        })
+      );
+      if (clamped >= 8) {
+        pushNotification({
+          title: 'Target Hidrasi Harian Tercapai',
+          message: '8 gelas air bersih tercatat hari ini. Jaga pola istirahat teduh tiap 2 jam.',
+          category: 'komunitas',
+          severity: 'success',
+          offlineCapable: true,
+        });
+      }
+    },
+    [enqueueAndApply, pushNotification]
+  );
+
+  const addSdgFeature = useCallback(
+    (feature: SdgFeatureItem) => {
+      enqueueAndApply({ type: 'add_sdg_feature', payload: { feature } }, (prev) => ({
+        ...prev,
+        sdgFeatures: [feature, ...prev.sdgFeatures],
+      }));
+      pushNotification({
+        title: 'Fitur Tervalidasi SDGs Ditambahkan',
+        message: `${feature.name} (${feature.sdgCodes.join(', ')}) masuk ke backlog ${feature.stage}.`,
+        category: 'komunitas',
+        severity: 'success',
+        offlineCapable: true,
+      });
+    },
+    [enqueueAndApply, pushNotification]
+  );
+
+  const cycleSdgFeatureStage = useCallback(
+    (featureId: string, stage: DevelopmentStage) => {
+      enqueueAndApply({ type: 'cycle_sdg_feature', payload: { featureId, stage } }, (prev) => ({
+        ...prev,
+        sdgFeatures: prev.sdgFeatures.map((f) =>
+          f.id === featureId ? { ...f, stage } : f
+        ),
+      }));
+    },
+    [enqueueAndApply]
+  );
+
+  const addPartner = useCallback(
+    (partner: CommunityPartner) => {
+      enqueueAndApply({ type: 'add_partner', payload: { partner } }, (prev) => ({
+        ...prev,
+        partners: [partner, ...prev.partners],
+      }));
+      pushNotification({
+        title: 'Mitra Kemitraan Baru Terdaftar',
+        message: `${partner.name} (${partner.category}) bergabung dalam jejaring SDG 17 KOMPOS.`,
+        category: 'komunitas',
+        severity: 'success',
+      });
+    },
+    [enqueueAndApply, pushNotification]
+  );
+
   const toggleSimulatedOffline = useCallback(() => {
     setSimulatedOffline((prev) => {
       const next = !prev;
@@ -542,5 +693,13 @@ export function useKomposStore() {
     advanceOrderStatus,
     addForumPost,
     addForumReply,
+    addFinanceEntry,
+    deleteFinanceEntry,
+    toggleSafetyItem,
+    resetSafetyChecklist,
+    logHydrationBreak,
+    addSdgFeature,
+    cycleSdgFeatureStage,
+    addPartner,
   };
 }

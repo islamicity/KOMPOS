@@ -11,6 +11,9 @@ export interface TranslationBundle {
     marketplace: string;
     analytics: string;
     community: string;
+    sdgs: string;
+    reports: string;
+    assistant: string;
   };
   actions: {
     logHarvest: string;
@@ -29,6 +32,7 @@ export interface TranslationBundle {
     lightMode: string;
     largeFont: string;
     highContrast: string;
+    lowData: string;
     offlineTest: string;
     onlineLabel: string;
     offlineLabel: string;
@@ -56,7 +60,7 @@ export const LANGUAGE_LABELS: Record<LanguageCode, string> = {
 export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
   id: {
     brandTitle: 'KOMPOS',
-    brandSubtitle: 'Komunitas Masyarakat Petani Otomatisasi Sejahtera',
+    brandSubtitle: 'Komunitas Masyarakat Petani Otomatisasi Sehat Sejahtera',
     nav: {
       overview: 'Beranda & Arsitektur',
       iot: 'Lahan, IoT & Cuaca',
@@ -65,6 +69,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       marketplace: 'Marketplace & Harga',
       analytics: 'Analitik & Ekspor',
       community: 'Forum & Galeri',
+      sdgs: 'Dampak SDGs & K3',
+      reports: 'Proposal & PDF',
+      assistant: 'Asisten Cerdas',
     },
     actions: {
       logHarvest: 'Catat Panen',
@@ -83,6 +90,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       lightMode: 'Mode Terang',
       largeFont: 'Font Besar Lapangan',
       highContrast: 'Kontras Tinggi',
+      lowData: 'Hemat Data',
       offlineTest: 'Simulasi Offline',
       onlineLabel: 'Terhubung Cloud',
       offlineLabel: 'Mode Offline Aktif',
@@ -113,7 +121,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
   },
   en: {
     brandTitle: 'KOMPOS',
-    brandSubtitle: 'Prosperous Automated Farmers Community Cooperative',
+    brandSubtitle: 'Healthy & Prosperous Automated Farmers Community',
     nav: {
       overview: 'Home & Blueprint',
       iot: 'Plots, IoT & Weather',
@@ -122,6 +130,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       marketplace: 'Market & Prices',
       analytics: 'Analytics & Export',
       community: 'Forum & Gallery',
+      sdgs: 'SDGs & Health',
+      reports: 'Proposal & PDF',
+      assistant: 'Smart Assistant',
     },
     actions: {
       logHarvest: 'Log Harvest',
@@ -140,6 +151,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       lightMode: 'Light Mode',
       largeFont: 'Large Field Font',
       highContrast: 'High Contrast',
+      lowData: 'Data Saver',
       offlineTest: 'Simulate Offline',
       onlineLabel: 'Cloud Connected',
       offlineLabel: 'Offline Mode Active',
@@ -170,7 +182,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
   },
   jv: {
     brandTitle: 'KOMPOS',
-    brandSubtitle: 'Komunitas Masyarakat Petani Otomatisasi Sejahtera',
+    brandSubtitle: 'Komunitas Masyarakat Petani Otomatisasi Sehat Sejahtera',
     nav: {
       overview: 'Ngarep & Arsitektur',
       iot: 'Lahan, IoT & Cuaca',
@@ -179,6 +191,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       marketplace: 'Pasar & Rega',
       analytics: 'Analitik & Ekspor',
       community: 'Rembug & Galeri',
+      sdgs: 'Dampak SDGs & K3',
+      reports: 'Proposal & PDF',
+      assistant: 'Asisten Pinter',
     },
     actions: {
       logHarvest: 'Cathet Panen',
@@ -197,6 +212,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       lightMode: 'Mode Padhang',
       largeFont: 'Tulisan Gedhe',
       highContrast: 'Kontras Dhuwur',
+      lowData: 'Irit Kuota',
       offlineTest: 'Coba Offline',
       onlineLabel: 'Nyambung Cloud',
       offlineLabel: 'Mode Offline Aktif',
@@ -227,7 +243,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
   },
   su: {
     brandTitle: 'KOMPOS',
-    brandSubtitle: 'Komunitas Masyarakat Petani Otomatisasi Sejahtera',
+    brandSubtitle: 'Komunitas Masyarakat Petani Otomatisasi Sehat Sejahtera',
     nav: {
       overview: 'Tepas & Arsitéktur',
       iot: 'Lahan, IoT & Cuaca',
@@ -236,6 +252,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       marketplace: 'Pasar & Harga',
       analytics: 'Analitik & Ékspor',
       community: 'Sawala & Galéri',
+      sdgs: 'Dampak SDGs & K3',
+      reports: 'Proposal & PDF',
+      assistant: 'Asistén Pinter',
     },
     actions: {
       logHarvest: 'Catet Panén',
@@ -254,6 +273,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       lightMode: 'Mode Caang',
       largeFont: 'Huruf Gedé',
       highContrast: 'Kontras Luhur',
+      lowData: 'Hémat Data',
       offlineTest: 'Simulasi Offline',
       onlineLabel: 'Nyambung Cloud',
       offlineLabel: 'Mode Offline Aktif',

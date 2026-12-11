@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowUpRight,
+  Compass,
   Cpu,
   Download,
   FileText,
@@ -22,6 +23,7 @@ interface OverviewModuleProps {
   harvests: HarvestRecord[];
   orders: MarketplaceOrder[];
   language: LanguageCode;
+  lowDataMode?: boolean;
   onNavigate: (section: NavSection) => void;
   onOpenHarvestModal: () => void;
 }
@@ -33,6 +35,7 @@ export const OverviewModule: React.FC<OverviewModuleProps> = ({
   harvests,
   orders,
   language,
+  lowDataMode = false,
   onNavigate,
   onOpenHarvestModal,
 }) => {
@@ -165,21 +168,42 @@ export const OverviewModule: React.FC<OverviewModuleProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-5 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 min-h-[260px] bg-slate-200 dark:bg-slate-800">
-          <img
-            src={HERO_IMG}
-            alt="Rumah kaca komunitas petani KOMPOS dengan irigasi tetes otomatis dan sensor IoT"
-            referrerPolicy="no-referrer"
-            className="w-full h-full lg:h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-5 text-white">
-            <p className="text-xs font-medium text-emerald-300">
-              Jaringan Koperasi Terhubung · {plots.length} Lahan Aktif
-            </p>
-            <p className="text-base font-semibold mt-1">
-              Otomatisasi Irigasi Tetes & Kompos Mandiri
-            </p>
-          </div>
+        <div className="lg:col-span-5 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 min-h-[260px] bg-slate-100 dark:bg-slate-900">
+          {lowDataMode ? (
+            <div className="h-full p-6 flex flex-col justify-between bg-emerald-950 text-emerald-50">
+              <p className="text-xs font-mono text-emerald-300">
+                Mode Hemat Data Aktif · SDG 10
+              </p>
+              <div className="space-y-2">
+                <p className="text-lg font-semibold font-display">
+                  Jaringan Koperasi Terhubung · {plots.length} Lahan Aktif
+                </p>
+                <p className="text-xs text-emerald-200 leading-relaxed">
+                  Gambar latar disembunyikan otomatis untuk menghemat kuota di area sinyal lemah. Seluruh kendali IoT, checklist K3, buku untung-rugi, dan antrean offline tetap berjalan penuh.
+                </p>
+              </div>
+              <p className="text-xs font-mono text-emerald-300">
+                Hemat air {totalWaterSaved.toLocaleString('id-ID')} L · Panen {totalHarvestKg.toFixed(1)} kg
+              </p>
+            </div>
+          ) : (
+            <>
+              <img
+                src={HERO_IMG}
+                alt="Rumah kaca komunitas petani KOMPOS dengan irigasi tetes otomatis dan sensor IoT"
+                referrerPolicy="no-referrer"
+                className="w-full h-full lg:h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-5 text-white">
+                <p className="text-xs font-medium text-emerald-300">
+                  Jaringan Koperasi Terhubung · {plots.length} Lahan Aktif
+                </p>
+                <p className="text-base font-semibold mt-1">
+                  Otomatisasi Irigasi Tetes, K3 Petani & Kompos Mandiri
+                </p>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
@@ -279,6 +303,32 @@ export const OverviewModule: React.FC<OverviewModuleProps> = ({
             );
           })}
         </div>
+      </section>
+
+      {/* SDGs & Sehat Sejahtera Compass Strip */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            <Compass className="w-4 h-4" />
+            <span>Kompas Dampak SDGs</span>
+            <span aria-hidden="true">·</span>
+            <span>SDG 1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 15 & 17</span>
+          </div>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+            Sehat Sejahtera: Keselamatan Kerja (APD), Keuangan Usaha Tani & Roadmap SDGs
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
+            Kelola checklist APD pestisida, pengingat hidrasi, direktori Puskesmas/Posyandu, pencatatan untung-rugi usaha tani, jejaring mitra, serta validator fitur dan ekspor proposal dampak SDGs.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('sdgs')}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer w-fit"
+        >
+          <span>Buka Modul SDGs & K3</span>
+          <ArrowUpRight className="w-4 h-4" />
+        </button>
       </section>
 
       {/* System Architecture & Cooperative Blueprint */}

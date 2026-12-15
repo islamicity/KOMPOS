@@ -258,6 +258,7 @@ export interface OfflineMutation {
     | 'toggle_irrigation'
     | 'toggle_fertigation'
     | 'update_threshold'
+    | 'calibrate_ph'
     | 'add_growth_log'
     | 'add_harvest'
     | 'share_plot'
@@ -322,7 +323,7 @@ export interface AiCareGuideResult {
   warningSigns: string[];
 }
 
-export type AssistantPersona = 'general' | 'agronomy' | 'iot' | 'finance' | 'safety';
+export type AssistantPersona = 'general' | 'developer' | 'agronomy' | 'iot' | 'finance' | 'safety';
 export type AssistantReasoningDepth = 'fast' | 'balanced' | 'deep';
 
 export interface AssistantWebSource {
@@ -339,6 +340,11 @@ export interface AssistantExecutedAction {
     | 'create_care_task'
     | 'record_finance_entry'
     | 'log_hydration_break'
+    | 'add_sdg_feature'
+    | 'advance_sdg_feature_stage'
+    | 'register_community_partner'
+    | 'draft_proposal_studio'
+    | 'record_harvest_log'
     | 'navigate_module';
   label: string;
   detail: string;

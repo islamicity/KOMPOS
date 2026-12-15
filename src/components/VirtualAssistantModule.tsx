@@ -60,6 +60,8 @@ interface VirtualAssistantModuleProps {
   onNavigate: (section: NavSection) => void;
   onExpandToFull?: () => void;
   onCloseDrawer?: () => void;
+  queuedPrompt?: { id: string; text: string; persona?: AssistantPersona } | null;
+  onConsumeQueuedPrompt?: () => void;
 }
 
 const PERSONA_OPTIONS: { id: AssistantPersona; label: string; hint: string }[] = [
@@ -67,6 +69,11 @@ const PERSONA_OPTIONS: { id: AssistantPersona; label: string; hint: string }[] =
     id: 'general',
     label: 'Terpadu',
     hint: 'Semua modul lahan, IoT, pasar, kas, K3 & SDGs',
+  },
+  {
+    id: 'developer',
+    label: 'Pengembangan',
+    hint: 'Arsitektur KOMPOS, roadmap SDGs, mitra & draf RAB',
   },
   {
     id: 'agronomy',
@@ -120,6 +127,77 @@ function base64WavToObjectUrl(base64: string, mimeType = 'audio/wav'): string {
   return URL.createObjectURL(blob);
 }
 
+function buildOfflineLocalAnswer(
+  query: string,
+  state: KomposCloudState,
+  weather: WeatherForecast | null,
+  marketPrices: MarketPriceItem[]
+): string {
+  const q = query.toLowerCase();
+  const dryPlots = state.plots.filter((p) => p.soilMoisturePct < p.moistureThresholdPct);
+  const pendingTasks = state.tasks.filter((t) => !t.completed);
+  const income = state.financeEntries
+    .filter((f) => f.type === 'Pemasukan')
+    .reduce((acc, f) => acc + f.amountIdr, 0);
+  const expense = state.financeEntries
+    .filter((f) => f.type === 'Pengeluaran')
+    .reduce((acc, f) => acc + f.amountIdr, 0);
+  const net = income - expense;
+  const safetyDone = state.safetyChecklist.filter((s) => s.checked).length;
+
+  const lines: string[] = [
+    '**Mode Asisten Lokal (Offline · Data Perangkat)**',
+    '',
+  ];
+
+  if (q.includes('kas') || q.includes('uang') || q.includes('keuangan') || q.includes('laba') || q.includes('proposal') || q.includes('rab')) {
+    lines.push(
+      `1. **Ringkasan Buku Kas**: Pemasukan ${formatRp(income)}, Pengeluaran ${formatRp(expense)}, **Saldo Bersih ${formatRp(net)}** (${state.financeEntries.length} transaksi).`,
+      `2. **Dampak SDGs & Roadmap**: ${state.sdgFeatures.length} fitur tervalidasi SDGs dan ${state.partners.length} mitra aktif tersimpan di perangkat. Draf Proposal & RAB dapat langsung disunting dan diekspor ke PDF secara offline di modul **Proposal & PDF**.`
+    );
+  } else if (q.includes('sehat') || q.includes('k3') || q.includes('apd') || q.includes('minum') || q.includes('semprot')) {
+    lines.push(
+      `1. **Kepatuhan APD & K3**: ${safetyDone} dari ${state.safetyChecklist.length} poin keselamatan terpenuhi.`,
+      `2. **Hidrasi Harian**: ${state.hydrationCountToday}/8 gelas air bersih (istirahat terakhir ${state.lastRestBreakAt || 'belum tercatat'}).`,
+      `3. **Pengingat Lapangan**: Pastikan masker respirator, sarung tangan nitril, dan periksa arah angin sebelum meracik atau menyemprot pupuk cair.`
+    );
+  } else if (q.includes('harga') || q.includes('pasar') || q.includes('jual')) {
+    const topPrices = marketPrices
+      .slice(0, 4)
+      .map((m) => `- **${m.commodity}**: ${formatRp(m.priceIdr)}/${m.unit} (${m.changePct >= 0 ? '+' : ''}${m.changePct}%)`)
+      .join('\n');
+    lines.push(
+      '**Data Harga Pasar Terakhir (Cache Lokal):**',
+      topPrices || '- Belum ada cache harga pasar tersimpan.'
+    );
+  } else {
+    lines.push(
+      `1. **Kondisi Lahan (${state.plots.length} blok)**: ${
+        dryPlots.length > 0
+          ? `${dryPlots.map((p) => `${p.name} (${p.soilMoisturePct}% < ambang ${p.moistureThresholdPct}%)`).join(', ')} butuh penyiraman segera.`
+          : 'Seluruh blok berada di atas ambang kelembapan minimum.'
+      }`,
+      `2. **Jadwal Tugas Aktif**: ${pendingTasks.length} tugas belum selesai (${
+        pendingTasks
+          .slice(0, 2)
+          .map((t) => `${t.title} pukul ${t.time}`)
+          .join('; ') || 'tidak ada tugas mendesak'
+      }).`,
+      `3. **Cuaca & Kas**: ${
+        weather
+          ? `${weather.temperatureC}°C, peluang hujan ${weather.rainProbabilityPct}% (${weather.conditionLabel})`
+          : 'Gunakan pembacaan sensor kelembapan lokal'
+      } · Saldo kas bersih **${formatRp(net)}**.`
+    );
+  }
+
+  lines.push(
+    '',
+    '_Catatan: Saat sinyal kembali, kirim pertanyaan yang sama untuk analisis AI penuh, pengenalan foto, atau eksekusi aksi otomatis._'
+  );
+  return lines.join('\n');
+}
+
 export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
   variant = 'full',
   state,
@@ -139,11 +217,14 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
   onNavigate,
   onExpandToFull,
   onCloseDrawer,
+  queuedPrompt,
+  onConsumeQueuedPrompt,
 }) => {
   const isDrawer = variant === 'drawer';
   const [input, setInput] = useState('');
   const [reasoningDepth, setReasoningDepth] = useState<AssistantReasoningDepth>('balanced');
   const [useWebSearch, setUseWebSearch] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
   const [pendingImage, setPendingImage] = useState<{
     dataUrl: string;
     mimeType: string;
@@ -203,6 +284,20 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
         web: false,
       },
       {
+        title: 'Susun draf Proposal & RAB ke Studio PDF',
+        prompt:
+          'Susunkan judul proposal pendanaan CSR, ringkasan eksekutif 2 paragraf berbasis data aktual KOMPOS, dan 4 pos Rencana Anggaran Biaya (RAB) SDGs, lalu sinkronkan langsung ke Studio Proposal & PDF.',
+        persona: 'developer' as AssistantPersona,
+        web: false,
+      },
+      {
+        title: 'Tambah inisiatif SDGs baru ke roadmap',
+        prompt:
+          'Usulkan 1 fitur pengembangan inovatif KOMPOS (misalnya Bank Kompos Bioflok Terukur atau Telemedisin Tani) lengkap dengan kode SDGs dan metrik buktinya, lalu tambahkan langsung ke Roadmap SDGs.',
+        persona: 'developer' as AssistantPersona,
+        web: false,
+      },
+      {
         title: dryPlot
           ? `Nyalakan irigasi ${dryPlot.name.split(' ').slice(0, 3).join(' ')}`
           : 'Optimalkan ambang kelembapan IoT',
@@ -220,28 +315,27 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
         web: false,
       },
       {
-        title: 'Susun paragraf pitch proposal SDGs',
+        title: 'Audit K3 & keselamatan semprot petani',
         prompt:
-          'Buatkan 2 paragraf ringkasan eksekutif proposal pendanaan CSR berbasis data keuangan aktual, penghematan air, kompos sirkular, dan indikator SDGs KOMPOS.',
-        persona: 'finance' as AssistantPersona,
+          'Evaluasi status checklist APD dan hidrasi hari ini, lalu berikan panduan keselamatan kerja praktis sebelum penyemprotan pupuk organik cair.',
+        persona: 'safety' as AssistantPersona,
         web: false,
-      },
-      {
-        title: 'Racikan POC & kompos anti-mampat drip',
-        prompt:
-          'Berikan takaran praktis pupuk organik cair (POC) untuk fase generatif cabai beserta cara penyaringan agar selang irigasi tetes tidak tersumbat.',
-        persona: 'agronomy' as AssistantPersona,
-        web: false,
-      },
-      {
-        title: 'Cek tren pasar & program hibah terbaru',
-        prompt:
-          'Carikan informasi terkini mengenai peluang hibah atau program dukungan pertanian cerdas / koperasi petani organik di Indonesia beserta tips syarat utamanya.',
-        persona: 'finance' as AssistantPersona,
-        web: true,
       },
     ];
   }, [summary.dryPlots]);
+
+  useEffect(() => {
+    if (queuedPrompt && queuedPrompt.text && !isStreaming) {
+      const targetPrompt = queuedPrompt;
+      onConsumeQueuedPrompt?.();
+      void handleSend({
+        text: targetPrompt.text,
+        persona: targetPrompt.persona ?? activeSession.persona,
+        web: false,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queuedPrompt]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: isStreaming ? 'auto' : 'smooth' });
@@ -470,10 +564,42 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
     const attached = override ? null : pendingImage;
 
     if (!rawText && !attached) return;
+
     if (!isEffectiveOnline) {
-      setInlineNotice(
-        'Perangkat sedang dalam mode offline. Hubungkan kembali ke internet untuk mengirim pertanyaan baru; riwayat lama tetap dapat dibaca.'
+      const sessionId = activeSession.id;
+      const chosenPersona = override?.persona ?? activeSession.persona;
+      const offlineText = buildOfflineLocalAnswer(
+        rawText || 'ringkasan lahan',
+        state,
+        weather,
+        marketPrices
       );
+      const userMsg: AssistantChatMessage = {
+        id: `msg-u-${Date.now()}`,
+        role: 'user',
+        content: rawText || 'Ringkasan data lokal offline.',
+        createdAt: new Date().toISOString(),
+        persona: chosenPersona,
+      };
+      const localAssistantMsg: AssistantChatMessage = {
+        id: `msg-a-${Date.now() + 1}`,
+        role: 'assistant',
+        content: offlineText,
+        createdAt: new Date().toISOString(),
+        persona: chosenPersona,
+      };
+      onUpdateSessionMessages(
+        sessionId,
+        (prev) => [...prev, userMsg, localAssistantMsg],
+        { titleCandidate: rawText || 'Konsultasi Lokal Offline', persona: chosenPersona }
+      );
+      if (!override) {
+        setInput('');
+        setPendingImage(null);
+      }
+      if (autoSpeak) {
+        void handleToggleSpeak(localAssistantMsg);
+      }
       return;
     }
 
@@ -638,19 +764,25 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
         throw new Error(streamError);
       }
 
+      let finalReplyText = '';
       onUpdateSessionMessages(sessionId, (prev) =>
-        prev.map((m) =>
-          m.id === assistantMsgId && !m.content.trim()
-            ? {
-                ...m,
-                content:
-                  m.actions && m.actions.length > 0
-                    ? 'Aksi yang Anda minta telah berhasil dijalankan pada sistem KOMPOS.'
-                    : 'Respons kosong diterima. Silakan coba kirim ulang pertanyaan Anda.',
-              }
-            : m
-        )
+        prev.map((m) => {
+          if (m.id !== assistantMsgId) return m;
+          const resolved = m.content.trim()
+            ? m.content
+            : m.actions && m.actions.length > 0
+              ? 'Aksi yang Anda minta telah berhasil dijalankan pada sistem KOMPOS.'
+              : 'Respons kosong diterima. Silakan coba kirim ulang pertanyaan Anda.';
+          finalReplyText = resolved;
+          return { ...m, content: resolved };
+        })
       );
+      if (autoSpeak && finalReplyText.trim()) {
+        void handleToggleSpeak({
+          ...assistantPlaceholder,
+          content: finalReplyText,
+        });
+      }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         onUpdateSessionMessages(sessionId, (prev) =>
@@ -739,6 +871,20 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setAutoSpeak((v) => !v)}
+              title="Bacakan otomatis setiap jawaban asisten dengan suara"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                autoSpeak
+                  ? 'border-emerald-700 bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{autoSpeak ? 'Suara Otomatis' : 'Auto-Baca'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -834,7 +980,7 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
         <div className="px-4 py-2.5 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2 shrink-0">
           <WifiOff className="w-4 h-4 shrink-0" />
           <span>
-            Mode offline aktif. Riwayat percakapan tetap tersedia dan dapat dibacakan dengan suara perangkat, tetapi pertanyaan baru memerlukan koneksi internet.
+            Mode Lokal Offline aktif: Anda tetap bisa menanyakan ringkasan lahan, buku kas, K3, dan harga pasar dari cache perangkat.
           </span>
         </div>
       )}
@@ -890,7 +1036,7 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
                   <button
                     key={idx}
                     type="button"
-                    disabled={!isEffectiveOnline || isStreaming}
+                    disabled={isStreaming}
                     onClick={() =>
                       void handleSend({
                         text: item.prompt,
@@ -1141,13 +1287,14 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={!isEffectiveOnline}
             placeholder={
               isTranscribing
                 ? 'Mengubah suara menjadi teks...'
-                : 'Tanyakan kondisi lahan, unggah foto daun/struk, atau beri perintah (mis. nyalakan irigasi)...'
+                : !isEffectiveOnline
+                  ? 'Mode offline: tanyakan kondisi lahan, kas, K3, atau harga dari data lokal...'
+                  : 'Tanyakan pengembangan KOMPOS, kondisi lahan, unggah foto, atau beri perintah...'
             }
-            className="w-full resize-none bg-transparent px-2 py-1 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
+            className="w-full resize-none bg-transparent px-2 py-1 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
           />
 
           <div className="flex items-center justify-between gap-2 pt-1.5 px-1">
@@ -1225,7 +1372,7 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
             ) : (
               <button
                 type="button"
-                disabled={!isEffectiveOnline || (!input.trim() && !pendingImage) || isTranscribing}
+                disabled={(!input.trim() && !pendingImage) || isTranscribing}
                 onClick={() => void handleSend()}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
@@ -1355,13 +1502,13 @@ export const VirtualAssistantModule: React.FC<VirtualAssistantModuleProps> = ({
             Aksi yang Bisa Diminta
           </h2>
           <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            <li>• Nyalakan / matikan irigasi tetes dan fertigasi POC</li>
+            <li>• Nyalakan / matikan irigasi tetes & fertigasi POC</li>
             <li>• Ubah ambang kelembapan sensor per lahan</li>
-            <li>• Tambah jadwal penyiraman, pupuk, atau kompos</li>
+            <li>• Tambah jadwal tugas & catat hasil panen baru</li>
             <li>• Catat pemasukan & pengeluaran buku kas</li>
-            <li>• Catat jeda minum air & kesehatan kerja K3</li>
+            <li>• Tambah inisiatif Roadmap SDGs & mitra SDG 17</li>
+            <li>• Susun & sinkronkan draf Proposal + RAB ke PDF</li>
             <li>• Analisis foto daun, hama, panen, atau struk</li>
-            <li>• Pencarian web terkini & pembukaan modul cepat</li>
           </ul>
         </div>
       </aside>

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   BellRing,
+  Bot,
   Check,
   CheckSquare,
   Compass,
@@ -61,6 +62,7 @@ interface SdgsModuleProps {
   onCycleSdgFeatureStage: (featureId: string, stage: DevelopmentStage) => void;
   onAddPartner: (partner: CommunityPartner) => void;
   onPdfExported?: (filename: string) => void;
+  onAskAssistant?: (prompt: string) => void;
 }
 
 type SdgTab = 'matrix' | 'health' | 'finance' | 'roadmap';
@@ -254,6 +256,7 @@ export const SdgsModule: React.FC<SdgsModuleProps> = ({
   onCycleSdgFeatureStage,
   onAddPartner,
   onPdfExported,
+  onAskAssistant,
 }) => {
   const [activeTab, setActiveTab] = useState<SdgTab>('matrix');
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -491,6 +494,21 @@ export const SdgsModule: React.FC<SdgsModuleProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {onAskAssistant && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskAssistant(
+                  'Analisis kesenjangan dampak SDGs dan K3 saat ini, lalu usulkan 1 fitur pengembangan baru atau mitra SDG 17 yang paling berdampak untuk KOMPOS.'
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-emerald-700/40 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/70 text-xs font-medium text-emerald-800 dark:text-emerald-300 whitespace-nowrap cursor-pointer"
+            >
+              <Bot className="w-4 h-4" />
+              <span>Tanya Asisten SDGs</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() =>

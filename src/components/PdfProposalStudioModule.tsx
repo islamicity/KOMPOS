@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Bot,
   CheckSquare,
   Download,
   FileSpreadsheet,
@@ -40,6 +41,7 @@ interface PdfProposalStudioModuleProps {
   partners: CommunityPartner[];
   lowDataMode: boolean;
   onExported?: (filename: string) => void;
+  onAskAssistant?: (prompt: string) => void;
 }
 
 const DRAFT_KEY = 'kompos_pdf_proposal_draft_v1';
@@ -138,6 +140,7 @@ export const PdfProposalStudioModule: React.FC<PdfProposalStudioModuleProps> = (
   partners,
   lowDataMode,
   onExported,
+  onAskAssistant,
 }) => {
   const buildInitialDraft = (): DraftState => {
     const fallback: DraftState = {
@@ -215,6 +218,15 @@ export const PdfProposalStudioModule: React.FC<PdfProposalStudioModuleProps> = (
       // Ignore storage quota errors
     }
   }, [history]);
+
+  useEffect(() => {
+    const syncExternalDraft = () => {
+      setDraft(buildInitialDraft());
+    };
+    window.addEventListener('kompos:proposal-draft-updated', syncExternalDraft);
+    return () => window.removeEventListener('kompos:proposal-draft-updated', syncExternalDraft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const filteredFinance = useMemo(() => {
     return financeEntries.filter((entry) => {
@@ -482,6 +494,21 @@ export const PdfProposalStudioModule: React.FC<PdfProposalStudioModuleProps> = (
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {onAskAssistant && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskAssistant(
+                  `Tolong perbarui draf Proposal & RAB di Studio PDF untuk tujuan "${draft.documentPurpose}" komoditas ${draft.commodity} di ${draft.region} berdasarkan data keuangan, panen, K3, dan SDGs aktual KOMPOS.`
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-emerald-700/40 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/70 text-xs font-medium text-emerald-800 dark:text-emerald-300 whitespace-nowrap cursor-pointer"
+            >
+              <Bot className="w-4 h-4" />
+              <span>Susun dengan Asisten</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => exportFinanceCsv(filteredFinance)}

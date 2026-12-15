@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowUpRight,
+  Bot,
   Compass,
   Cpu,
   Download,
@@ -26,6 +27,7 @@ interface OverviewModuleProps {
   lowDataMode?: boolean;
   onNavigate: (section: NavSection) => void;
   onOpenHarvestModal: () => void;
+  onOpenAssistant?: (prompt?: string) => void;
 }
 
 const HERO_IMG = '/src/assets/images/kompos_hero_smartfarm_1795952210147.jpg';
@@ -38,6 +40,7 @@ export const OverviewModule: React.FC<OverviewModuleProps> = ({
   lowDataMode = false,
   onNavigate,
   onOpenHarvestModal,
+  onOpenAssistant,
 }) => {
   const t = TRANSLATIONS[language];
   const [archTab, setArchTab] = useState<'layers' | 'legal' | 'programs'>('layers');
@@ -156,6 +159,14 @@ export const OverviewModule: React.FC<OverviewModuleProps> = ({
               className="px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {t.actions.logHarvest}
+            </button>
+            <button
+              type="button"
+              onClick={() => (onOpenAssistant ? onOpenAssistant() : onNavigate('assistant'))}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-emerald-700/40 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Bot className="w-4 h-4" />
+              <span>Asisten Cerdas</span>
             </button>
             <button
               type="button"

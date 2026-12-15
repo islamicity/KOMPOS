@@ -30,10 +30,15 @@ import {
 } from 'lucide-react';
 import type {
   AssistantExecutedAction,
+  AssistantPersona,
   CareTask,
+  CommunityPartner,
+  DevelopmentStage,
   FarmFinanceEntry,
+  HarvestRecord,
   LanguageCode,
   NavSection,
+  SdgFeatureItem,
 } from './types/kompos';
 import { LANGUAGE_LABELS, TRANSLATIONS } from './i18n/translations';
 import { useKomposStore } from './hooks/useKomposStore';
@@ -52,23 +57,44 @@ import { PdfProposalStudioModule } from './components/PdfProposalStudioModule';
 import { VirtualAssistantModule } from './components/VirtualAssistantModule';
 import { QuickHarvestModal } from './components/QuickHarvestModal';
 
+function safeGetStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 export default function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
   const [language, setLanguage] = useState<LanguageCode>(() => {
-    const saved = localStorage.getItem('kompos_lang');
+    const saved = safeGetStorage('kompos_lang');
     return saved === 'en' || saved === 'jv' || saved === 'su' ? saved : 'id';
   });
-  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('kompos_dark') === '1');
-  const [largeFont, setLargeFont] = useState(() => localStorage.getItem('kompos_large_font') === '1');
+  const [darkMode, setDarkMode] = useState(() => safeGetStorage('kompos_dark') === '1');
+  const [largeFont, setLargeFont] = useState(() => safeGetStorage('kompos_large_font') === '1');
   const [highContrast, setHighContrast] = useState(
-    () => localStorage.getItem('kompos_high_contrast') === '1'
+    () => safeGetStorage('kompos_high_contrast') === '1'
   );
   const [lowDataMode, setLowDataMode] = useState(
-    () => localStorage.getItem('kompos_low_data') === '1'
+    () => safeGetStorage('kompos_low_data') === '1'
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
   const [assistantDrawerOpen, setAssistantDrawerOpen] = useState(false);
+  const [queuedPrompt, setQueuedPrompt] = useState<{
+    id: string;
+    text: string;
+    persona?: AssistantPersona;
+  } | null>(null);
   const [harvestModalOpen, setHarvestModalOpen] = useState(false);
   const [isSpeakingNav, setIsSpeakingNav] = useState(false);
 
@@ -91,6 +117,7 @@ export default function App() {
     toggleIrrigation,
     toggleFertigation,
     updateMoistureThreshold,
+    calibratePlotPh,
     addGrowthLog,
     addHarvestRecord,
     sharePlotWithMember,
@@ -126,27 +153,27 @@ export default function App() {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', darkMode);
-    localStorage.setItem('kompos_dark', darkMode ? '1' : '0');
+    safeSetStorage('kompos_dark', darkMode ? '1' : '0');
   }, [darkMode]);
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('field-large', largeFont);
-    localStorage.setItem('kompos_large_font', largeFont ? '1' : '0');
+    safeSetStorage('kompos_large_font', largeFont ? '1' : '0');
   }, [largeFont]);
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('high-contrast', highContrast);
-    localStorage.setItem('kompos_high_contrast', highContrast ? '1' : '0');
+    safeSetStorage('kompos_high_contrast', highContrast ? '1' : '0');
   }, [highContrast]);
 
   useEffect(() => {
-    localStorage.setItem('kompos_low_data', lowDataMode ? '1' : '0');
+    safeSetStorage('kompos_low_data', lowDataMode ? '1' : '0');
   }, [lowDataMode]);
 
   useEffect(() => {
-    localStorage.setItem('kompos_lang', language);
+    safeSetStorage('kompos_lang', language);
   }, [language]);
 
   const t = TRANSLATIONS[language];
@@ -172,6 +199,15 @@ export default function App() {
     setMobileMenuOpen(false);
     if (sec === 'assistant') {
       setAssistantDrawerOpen(false);
+    }
+  };
+
+  const openAssistantWithPrompt = (promptText?: string, persona?: AssistantPersona) => {
+    if (promptText && promptText.trim()) {
+      setQueuedPrompt({ id: `qp-${Date.now()}`, text: promptText.trim(), persona });
+    }
+    if (activeSection !== 'assistant') {
+      setAssistantDrawerOpen(true);
     }
   };
 
@@ -208,6 +244,54 @@ export default function App() {
           logHydrationBreak(p.nextCount);
         }
         break;
+      case 'add_sdg_feature':
+        if (p.feature && typeof p.feature === 'object') {
+          addSdgFeature(p.feature as SdgFeatureItem);
+        }
+        break;
+      case 'advance_sdg_feature_stage':
+        if (typeof p.featureId === 'string' && typeof p.stage === 'string') {
+          cycleSdgFeatureStage(p.featureId, p.stage as DevelopmentStage);
+        }
+        break;
+      case 'register_community_partner':
+        if (p.partner && typeof p.partner === 'object') {
+          addPartner(p.partner as CommunityPartner);
+        }
+        break;
+      case 'record_harvest_log':
+        if (p.harvest && typeof p.harvest === 'object') {
+          addHarvestRecord(p.harvest as HarvestRecord);
+        }
+        break;
+      case 'draft_proposal_studio': {
+        try {
+          const raw = localStorage.getItem('kompos_pdf_proposal_draft_v1');
+          const prev = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+          const nextDraft = {
+            ...prev,
+            ...(typeof p.proposalTitle === 'string' ? { proposalTitle: p.proposalTitle } : {}),
+            ...(typeof p.recipientName === 'string' ? { recipientName: p.recipientName } : {}),
+            ...(typeof p.executiveSummary === 'string' ? { executiveSummary: p.executiveSummary } : {}),
+            ...(Array.isArray(p.budgetItems) && p.budgetItems.length > 0
+              ? { budgetItems: p.budgetItems, includeBudgetPlan: true }
+              : {}),
+            includeCoverPage: true,
+          };
+          localStorage.setItem('kompos_pdf_proposal_draft_v1', JSON.stringify(nextDraft));
+          window.dispatchEvent(new Event('kompos:proposal-draft-updated'));
+          pushNotification({
+            title: 'Draf Proposal & RAB Diperbarui Asisten',
+            message: `${String(p.proposalTitle || 'Draf proposal')} siap ditinjau dan diunduh di Studio Proposal & PDF.`,
+            category: 'pesanan',
+            severity: 'success',
+            offlineCapable: true,
+          });
+        } catch {
+          // Ignore storage error
+        }
+        break;
+      }
       case 'navigate_module':
         if (typeof p.section === 'string') {
           setActiveSection(p.section as NavSection);
@@ -619,6 +703,9 @@ export default function App() {
                   lowDataMode={lowDataMode}
                   onNavigate={handleNavigate}
                   onOpenHarvestModal={() => setHarvestModalOpen(true)}
+                  onOpenAssistant={(prompt) =>
+                    prompt ? openAssistantWithPrompt(prompt, 'developer') : handleNavigate('assistant')
+                  }
                 />
               )}
 
@@ -640,6 +727,8 @@ export default function App() {
                   onDeleteSession={deleteAssistantSession}
                   onExecuteClientAction={handleExecuteAssistantAction}
                   onNavigate={handleNavigate}
+                  queuedPrompt={queuedPrompt}
+                  onConsumeQueuedPrompt={() => setQueuedPrompt(null)}
                 />
               )}
 
@@ -683,6 +772,7 @@ export default function App() {
                       offlineCapable: true,
                     })
                   }
+                  onAskAssistant={(prompt) => openAssistantWithPrompt(prompt, 'developer')}
                 />
               )}
 
@@ -706,6 +796,7 @@ export default function App() {
                       offlineCapable: true,
                     })
                   }
+                  onAskAssistant={(prompt) => openAssistantWithPrompt(prompt, 'developer')}
                 />
               )}
 
@@ -718,6 +809,7 @@ export default function App() {
                   onToggleIrrigation={toggleIrrigation}
                   onToggleFertigation={toggleFertigation}
                   onUpdateThreshold={updateMoistureThreshold}
+                  onCalibratePh={calibratePlotPh}
                   onSharePlot={sharePlotWithMember}
                   onAddGrowthLog={addGrowthLog}
                 />
@@ -965,6 +1057,8 @@ export default function App() {
                 setActiveSection('assistant');
               }}
               onCloseDrawer={() => setAssistantDrawerOpen(false)}
+              queuedPrompt={queuedPrompt}
+              onConsumeQueuedPrompt={() => setQueuedPrompt(null)}
             />
           </div>
         </div>

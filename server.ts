@@ -15,13 +15,18 @@ import type {
   AssistantExecutedAction,
   AssistantPersona,
   AssistantReasoningDepth,
+  BudgetLineItem,
   CareTask,
+  CommunityPartner,
+  DevelopmentStage,
   FarmFinanceEntry,
+  HarvestRecord,
   KomposCloudState,
   MarketPriceItem,
   NavSection,
   OfflineMutation,
   OrderStatus,
+  SdgFeatureItem,
   WeatherForecast,
 } from './src/types/kompos.ts';
 
@@ -235,6 +240,162 @@ const ASSISTANT_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
         },
       },
       required: ['glassesToAdd'],
+    },
+  },
+  {
+    name: 'add_sdg_feature',
+    description:
+      'Menambahkan inisiatif/fitur pengembangan baru ke Peta Jalan SDGs KOMPOS (Validator SDGs) lengkap dengan kode SDGs dan metrik dampak terukur.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        name: {
+          type: Type.STRING,
+          description: 'Nama fitur atau program kerja pengembangan KOMPOS.',
+        },
+        sdgCodes: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: 'Daftar kode SDGs terkait, contoh ["SDG 2", "SDG 6", "SDG 12"].',
+        },
+        evidenceMetric: {
+          type: Type.STRING,
+          description: 'Indikator dampak nyata yang dapat diukur (contoh: penghematan air >= 40%).',
+        },
+        beneficiaryGroup: {
+          type: Type.STRING,
+          description: 'Kelompok petani atau penerima manfaat sasaran.',
+        },
+        stage: {
+          type: Type.STRING,
+          description: 'Tahap pengembangan: Ideasi, Prototipe, atau Uji Coba Lapangan.',
+        },
+      },
+      required: ['name', 'sdgCodes', 'evidenceMetric', 'beneficiaryGroup'],
+    },
+  },
+  {
+    name: 'advance_sdg_feature_stage',
+    description:
+      'Memperbarui tahap pengembangan fitur SDGs yang sudah ada (Ideasi, Prototipe, atau Uji Coba Lapangan).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        featureIdOrName: {
+          type: Type.STRING,
+          description: 'ID fitur (misal sdgf-2) atau potongan nama fiturnya.',
+        },
+        stage: {
+          type: Type.STRING,
+          description: 'Tahap tujuan: Ideasi, Prototipe, atau Uji Coba Lapangan.',
+        },
+      },
+      required: ['featureIdOrName', 'stage'],
+    },
+  },
+  {
+    name: 'register_community_partner',
+    description:
+      'Mendaftarkan mitra baru ke ekosistem Kemitraan SDG 17 KOMPOS (penyuluh, lembaga keuangan mikro, akademisi, offtaker, atau KWT perempuan).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        name: {
+          type: Type.STRING,
+          description: 'Nama institusi, komunitas, atau mitra.',
+        },
+        category: {
+          type: Type.STRING,
+          description:
+            'Salah satu dari: Penyuluh Pertanian, Keuangan Mikro, Akademisi & Riset, Offtaker & Pasar, Kelompok Tani Perempuan.',
+        },
+        region: {
+          type: Type.STRING,
+          description: 'Wilayah operasional mitra.',
+        },
+        roleNote: {
+          type: Type.STRING,
+          description: 'Peran strategis mitra dalam pengembangan KOMPOS.',
+        },
+        contact: {
+          type: Type.STRING,
+          description: 'Nomor telepon atau email kontak mitra.',
+        },
+      },
+      required: ['name', 'category', 'region', 'roleNote'],
+    },
+  },
+  {
+    name: 'draft_proposal_studio',
+    description:
+      'Mengisi atau memperbarui draf proposal pendanaan & Rencana Anggaran Biaya (RAB) di modul Proposal & PDF KOMPOS agar siap diunduh menjadi dokumen PDF resmi.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        proposalTitle: {
+          type: Type.STRING,
+          description: 'Judul resmi proposal pendanaan atau laporan koperasi.',
+        },
+        recipientName: {
+          type: Type.STRING,
+          description: 'Nama mitra/donatur/lembaga tujuan proposal.',
+        },
+        executiveSummary: {
+          type: Type.STRING,
+          description: 'Ringkasan eksekutif 1–2 paragraf berbasis angka aktual KOMPOS.',
+        },
+        budgetItems: {
+          type: Type.ARRAY,
+          description: 'Daftar pos anggaran RAB baru (opsional jika ingin memperbarui RAB).',
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              sdgTag: { type: Type.STRING },
+              quantity: { type: Type.NUMBER },
+              unit: { type: Type.STRING },
+              unitCostIdr: { type: Type.NUMBER },
+            },
+            required: ['title', 'sdgTag', 'quantity', 'unit', 'unitCostIdr'],
+          },
+        },
+      },
+      required: ['proposalTitle', 'executiveSummary'],
+    },
+  },
+  {
+    name: 'record_harvest_log',
+    description:
+      'Mencatat laporan hasil panen baru pada lahan koperasi KOMPOS.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        plotId: {
+          type: Type.STRING,
+          description: 'ID lahan atau nama lahan asal panen.',
+        },
+        commodity: {
+          type: Type.STRING,
+          description: 'Nama komoditas yang dipanen.',
+        },
+        weightKg: {
+          type: Type.NUMBER,
+          description: 'Bobot hasil panen dalam kilogram.',
+        },
+        grade: {
+          type: Type.STRING,
+          description: 'Mutu panen: Grade A, Grade B, atau Grade C.',
+        },
+        revenueIdr: {
+          type: Type.NUMBER,
+          description: 'Estimasi nilai panen dalam Rupiah.',
+        },
+        notes: {
+          type: Type.STRING,
+          description: 'Catatan kondisi panen.',
+        },
+      },
+      required: ['plotId', 'commodity', 'weightKg', 'grade', 'revenueIdr'],
     },
   },
   {
@@ -940,6 +1101,14 @@ function applyMutation(mut: OfflineMutation) {
       }
       break;
     }
+    case 'calibrate_ph': {
+      const plot = cloudState.plots.find((item) => item.id === p.plotId);
+      if (plot && typeof p.soilPh === 'number') {
+        plot.soilPh = Math.min(8.8, Math.max(4.2, Number(p.soilPh.toFixed(2))));
+        plot.lastUpdated = new Date().toISOString();
+      }
+      break;
+    }
     case 'add_growth_log': {
       const plot = cloudState.plots.find((item) => item.id === p.plotId);
       if (plot && p.log) {
@@ -1077,6 +1246,12 @@ function applyMutation(mut: OfflineMutation) {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '15mb' }));
+  app.use((req, res, next) => {
+    if (req.path === '/sw.js') {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    }
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'kompos-platform', time: new Date().toISOString() });
@@ -1084,6 +1259,41 @@ async function startServer() {
 
   app.get('/api/state', (_req, res) => {
     res.json(cloudState);
+  });
+
+  app.get('/api/iot/telemetry', (req, res) => {
+    const plotId = typeof req.query.plotId === 'string' ? req.query.plotId : '';
+    const plot =
+      cloudState.plots.find((item) => item.id === plotId) || cloudState.plots[0];
+    if (!plot) {
+      res.status(404).json({ error: 'Lahan tidak ditemukan.' });
+      return;
+    }
+    const phDrift = (Math.random() - 0.5) * 0.08;
+    const moistureDrift = (Math.random() - 0.5) * 1.2;
+    const livePh = Math.min(
+      8.8,
+      Math.max(4.2, Number((plot.soilPh + phDrift).toFixed(2)))
+    );
+    const liveMoisture = Math.min(
+      95,
+      Math.max(20, Number((plot.soilMoisturePct + moistureDrift).toFixed(1)))
+    );
+    const liveEc = Math.min(
+      3.5,
+      Math.max(0.5, Number((plot.ecNutrientMs + (Math.random() - 0.5) * 0.06).toFixed(2)))
+    );
+    res.json({
+      plotId: plot.id,
+      plotName: plot.name,
+      soilPh: livePh,
+      baselinePh: plot.soilPh,
+      soilMoisturePct: liveMoisture,
+      ecNutrientMs: liveEc,
+      microTempC: Number((plot.microTempC + (Math.random() - 0.5) * 0.3).toFixed(1)),
+      probeStatus: 'Aktif · Terkalibrasi',
+      sampledAt: new Date().toISOString(),
+    });
   });
 
   app.post('/api/sync', (req, res) => {
@@ -1479,7 +1689,9 @@ Tulis seluruh panduan dalam ${targetLang}.`;
 
     const personaDirectives: Record<AssistantPersona, string> = {
       general:
-        'Mode Koordinator Terpadu: kuasai agronomi, irigasi IoT, komposting sirkular, pemasaran koperasi, pembukuan keuangan, kesehatan kerja (K3), serta indikator & proposal pendanaan SDGs.',
+        'Mode Koordinator Terpadu: kuasai agronomi, irigasi IoT, komposting sirkular, pemasaran koperasi, pembukuan keuangan, kesehatan kerja (K3), serta pengembangan roadmap & proposal SDGs KOMPOS.',
+      developer:
+        'Mode Arsitek & Pengembang KOMPOS: fokus pada pengembangan ekosistem KOMPOS (arsitektur platform digital, peta jalan fitur SDGs, tata kelola koperasi, skema kemitraan SDG 17, struktur RAB, dan proposal pendanaan). Dapat langsung menambahkan fitur ke Roadmap SDGs, mendaftarkan mitra, maupun menyusun draf Proposal & RAB PDF.',
       agronomy:
         'Mode Agronom & Proteksi Tanaman: fokus pada diagnosis gejala daun/buah/akar, pengendalian hama terpadu ramah lingkungan, dosis pupuk organik cair (POC), fertigasi, pH/EC, dan racikan kompos sirkular.',
       iot:
@@ -1925,6 +2137,222 @@ ${JSON.stringify(compactContext)}`;
           };
         }
 
+        case 'add_sdg_feature': {
+          const name = String(rawArgs.name || '').trim().slice(0, 140);
+          const rawCodes = Array.isArray(rawArgs.sdgCodes)
+            ? rawArgs.sdgCodes.map((c) => String(c).trim()).filter(Boolean)
+            : ['SDG 2'];
+          const sdgCodes = rawCodes.length > 0 ? rawCodes.slice(0, 5) : ['SDG 2'];
+          const evidenceMetric = String(rawArgs.evidenceMetric || '').trim().slice(0, 180);
+          const beneficiaryGroup = String(rawArgs.beneficiaryGroup || '').trim().slice(0, 140);
+          const rawStage = String(rawArgs.stage || 'Ideasi') as DevelopmentStage;
+          const stage: DevelopmentStage =
+            rawStage === 'Prototipe' || rawStage === 'Uji Coba Lapangan' ? rawStage : 'Ideasi';
+          if (!name || !evidenceMetric || !beneficiaryGroup) {
+            return {
+              response: { ok: false, error: 'Nama fitur, metrik bukti, dan penerima manfaat wajib diisi.' },
+            };
+          }
+          const feature: SdgFeatureItem = {
+            id: `sdgf-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            name,
+            sdgCodes,
+            evidenceMetric,
+            beneficiaryGroup,
+            stage,
+          };
+          applyMutation({
+            id: actionId,
+            type: 'add_sdg_feature',
+            payload: { feature },
+            createdAt: nowIso,
+          });
+          return {
+            response: { ok: true, feature },
+            clientAction: {
+              id: actionId,
+              name: 'add_sdg_feature',
+              label: `Fitur SDGs Ditambahkan (${stage})`,
+              detail: `${name} · ${sdgCodes.join(', ')}`,
+              targetSection: 'sdgs',
+              payload: { feature },
+            },
+          };
+        }
+
+        case 'advance_sdg_feature_stage': {
+          const query = String(rawArgs.featureIdOrName || '').trim().toLowerCase();
+          const target =
+            liveFeatures.find((f) => f.id.toLowerCase() === query) ||
+            liveFeatures.find((f) => f.name.toLowerCase().includes(query));
+          const rawStage = String(rawArgs.stage || '') as DevelopmentStage;
+          const stage: DevelopmentStage =
+            rawStage === 'Ideasi' || rawStage === 'Prototipe' || rawStage === 'Uji Coba Lapangan'
+              ? rawStage
+              : 'Uji Coba Lapangan';
+          if (!target) {
+            return {
+              response: {
+                ok: false,
+                error: `Fitur "${query}" tidak ditemukan. Daftar fitur: ${liveFeatures.map((f) => `${f.id} (${f.name})`).join(', ')}.`,
+              },
+            };
+          }
+          applyMutation({
+            id: actionId,
+            type: 'cycle_sdg_feature',
+            payload: { featureId: target.id, stage },
+            createdAt: nowIso,
+          });
+          return {
+            response: { ok: true, featureId: target.id, name: target.name, previousStage: target.stage, stage },
+            clientAction: {
+              id: actionId,
+              name: 'advance_sdg_feature_stage',
+              label: `Tahap Fitur → ${stage}`,
+              detail: target.name,
+              targetSection: 'sdgs',
+              payload: { featureId: target.id, stage },
+            },
+          };
+        }
+
+        case 'register_community_partner': {
+          const allowedPartnerCats = new Set<CommunityPartner['category']>([
+            'Penyuluh Pertanian',
+            'Keuangan Mikro',
+            'Akademisi & Riset',
+            'Offtaker & Pasar',
+            'Kelompok Tani Perempuan',
+          ]);
+          const name = String(rawArgs.name || '').trim().slice(0, 120);
+          const rawCat = String(rawArgs.category || 'Penyuluh Pertanian') as CommunityPartner['category'];
+          const category: CommunityPartner['category'] = allowedPartnerCats.has(rawCat)
+            ? rawCat
+            : 'Penyuluh Pertanian';
+          const region = String(rawArgs.region || 'Wilayah Koperasi KOMPOS').trim().slice(0, 100);
+          const roleNote = String(rawArgs.roleNote || '').trim().slice(0, 200);
+          const contact = String(rawArgs.contact || 'Hubungi pengurus koperasi').trim().slice(0, 100);
+          if (!name || !roleNote) {
+            return { response: { ok: false, error: 'Nama mitra dan peran kemitraan wajib diisi.' } };
+          }
+          const partner: CommunityPartner = {
+            id: `prt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            name,
+            category,
+            region,
+            roleNote,
+            contact,
+          };
+          applyMutation({
+            id: actionId,
+            type: 'add_partner',
+            payload: { partner },
+            createdAt: nowIso,
+          });
+          return {
+            response: { ok: true, partner },
+            clientAction: {
+              id: actionId,
+              name: 'register_community_partner',
+              label: `Mitra SDG 17 Terdaftar`,
+              detail: `${name} (${category}) · ${region}`,
+              targetSection: 'sdgs',
+              payload: { partner },
+            },
+          };
+        }
+
+        case 'draft_proposal_studio': {
+          const proposalTitle = String(rawArgs.proposalTitle || '').trim().slice(0, 180);
+          const recipientName = String(rawArgs.recipientName || '').trim().slice(0, 140);
+          const executiveSummary = String(rawArgs.executiveSummary || '').trim().slice(0, 1800);
+          if (!proposalTitle || !executiveSummary) {
+            return { response: { ok: false, error: 'Judul proposal dan ringkasan eksekutif wajib diisi.' } };
+          }
+          const rawBudget = Array.isArray(rawArgs.budgetItems) ? rawArgs.budgetItems : [];
+          const budgetItems: BudgetLineItem[] = rawBudget
+            .slice(0, 12)
+            .map((item, idx) => {
+              const rec = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+              return {
+                id: `rab-ai-${Date.now()}-${idx}`,
+                title: String(rec.title || 'Komponen Program KOMPOS').trim().slice(0, 140),
+                sdgTag: String(rec.sdgTag || 'SDG 2, 8').trim().slice(0, 40),
+                quantity: Math.max(1, Math.round(Number(rec.quantity) || 1)),
+                unit: String(rec.unit || 'paket').trim().slice(0, 24),
+                unitCostIdr: Math.max(1000, Math.round(Number(rec.unitCostIdr) || 100000)),
+              };
+            });
+          const totalRab = budgetItems.reduce((acc, b) => acc + b.quantity * b.unitCostIdr, 0);
+          return {
+            response: {
+              ok: true,
+              proposalTitle,
+              recipientName: recipientName || undefined,
+              budgetCount: budgetItems.length,
+              totalRabIdr: totalRab,
+            },
+            clientAction: {
+              id: actionId,
+              name: 'draft_proposal_studio',
+              label: 'Draf Proposal & RAB Disinkronkan',
+              detail: `${proposalTitle}${budgetItems.length > 0 ? ` · ${budgetItems.length} pos RAB (Rp ${totalRab.toLocaleString('id-ID')})` : ''}`,
+              targetSection: 'reports',
+              payload: {
+                proposalTitle,
+                ...(recipientName ? { recipientName } : {}),
+                executiveSummary,
+                ...(budgetItems.length > 0 ? { budgetItems } : {}),
+              },
+            },
+          };
+        }
+
+        case 'record_harvest_log': {
+          const plot = findPlot(String(rawArgs.plotId || '')) || livePlots[0];
+          const commodity = String(rawArgs.commodity || plot?.commodity || 'Komoditas Organik')
+            .trim()
+            .slice(0, 100);
+          const weightKg = Number(Number(rawArgs.weightKg || 0).toFixed(1));
+          const rawGrade = String(rawArgs.grade || 'Grade A') as HarvestRecord['grade'];
+          const grade: HarvestRecord['grade'] =
+            rawGrade === 'Grade B' || rawGrade === 'Grade C' ? rawGrade : 'Grade A';
+          const revenueIdr = Math.max(0, Math.round(Number(rawArgs.revenueIdr) || 0));
+          if (!plot || !Number.isFinite(weightKg) || weightKg <= 0) {
+            return { response: { ok: false, error: 'Lahan dan bobot panen (kg) harus valid.' } };
+          }
+          const harvest: HarvestRecord = {
+            id: `harv-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            plotId: plot.id,
+            plotName: plot.name,
+            commodity,
+            weightKg,
+            grade,
+            date: new Date().toISOString().slice(0, 10),
+            revenueIdr,
+            aiNotes: rawArgs.notes ? String(rawArgs.notes).trim().slice(0, 180) : undefined,
+            farmerName: plot.owner,
+          };
+          applyMutation({
+            id: actionId,
+            type: 'add_harvest',
+            payload: { harvest },
+            createdAt: nowIso,
+          });
+          return {
+            response: { ok: true, harvest },
+            clientAction: {
+              id: actionId,
+              name: 'record_harvest_log',
+              label: `Panen Dicatat · ${weightKg} kg (${grade})`,
+              detail: `${commodity} · ${plot.name} (Rp ${revenueIdr.toLocaleString('id-ID')})`,
+              targetSection: 'analytics',
+              payload: { harvest },
+            },
+          };
+        }
+
         case 'navigate_module': {
           const sec = String(rawArgs.section || '') as Exclude<NavSection, 'assistant'>;
           if (!(sec in ALLOWED_SECTIONS)) {
@@ -1985,16 +2413,31 @@ ${JSON.stringify(compactContext)}`;
       for (let round = 0; round < MAX_ROUNDS; round++) {
         if (closed) break;
 
-        const stream = await ai.models.generateContentStream({
-          model: 'gemini-4-hydrogen',
-          contents,
-          config: {
-            systemInstruction,
-            tools,
-            ...(toolConfig ? { toolConfig } : {}),
-            thinkingConfig: { thinkingLevel },
-          },
-        });
+        let stream;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            stream = await ai.models.generateContentStream({
+              model: 'gemini-4-hydrogen',
+              contents,
+              config: {
+                systemInstruction,
+                tools,
+                ...(toolConfig ? { toolConfig } : {}),
+                thinkingConfig: { thinkingLevel },
+              },
+            });
+            break;
+          } catch (attemptErr) {
+            const msg = attemptErr instanceof Error ? attemptErr.message.toUpperCase() : '';
+            const isTransient = msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('TIMEOUT');
+            if (attempt === 0 && isTransient && !closed) {
+              await new Promise((r) => setTimeout(r, 900));
+              continue;
+            }
+            throw attemptErr;
+          }
+        }
+        if (!stream) break;
 
         const roundParts: Part[] = [];
         const functionCalls: NonNullable<Part['functionCall']>[] = [];

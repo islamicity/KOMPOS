@@ -396,6 +396,31 @@ export function useKomposStore() {
     [enqueueAndApply]
   );
 
+  const calibratePlotPh = useCallback(
+    (plotId: string, nextPh: number, methodLabel: string) => {
+      const clamped = Math.min(8.8, Math.max(4.2, Number(nextPh.toFixed(2))));
+      enqueueAndApply(
+        { type: 'calibrate_ph', payload: { plotId, soilPh: clamped, methodLabel } },
+        (prev) => ({
+          ...prev,
+          plots: prev.plots.map((p) =>
+            p.id === plotId
+              ? { ...p, soilPh: clamped, lastUpdated: new Date().toISOString() }
+              : p
+          ),
+        })
+      );
+      pushNotification({
+        title: `Penyesuaian pH Tanah (${clamped})`,
+        message: `${methodLabel} diterapkan. Sensor probe pH lahan diperbarui.`,
+        category: 'irigasi',
+        severity: 'success',
+        offlineCapable: true,
+      });
+    },
+    [enqueueAndApply, pushNotification]
+  );
+
   const addGrowthLog = useCallback(
     (plotId: string, log: GrowthLog) => {
       enqueueAndApply({ type: 'add_growth_log', payload: { plotId, log } }, (prev) => ({
@@ -684,6 +709,7 @@ export function useKomposStore() {
     toggleIrrigation,
     toggleFertigation,
     updateMoistureThreshold,
+    calibratePlotPh,
     addGrowthLog,
     addHarvestRecord,
     sharePlotWithMember,
